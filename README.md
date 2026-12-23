@@ -1,6 +1,6 @@
 # Git SemVer Release
 
-**Version every build and tag every release, straight from Git. One Bash script.** No Node, no project manifest, no config file needed: just [Git 2.13+](https://git-scm.com/) and [Bash 4+](https://www.gnu.org/software/bash/).
+**Version every build and tag every release, straight from Git. One Bash script.** No Node, no project manifest, no config file needed: just [Git 2.13+](https://git-scm.com/) and [Bash 3.2+](https://www.gnu.org/software/bash/), so it runs on a stock Mac once Git is installed.
 
 ```console
 $ git log --oneline v0.1.0..HEAD
@@ -141,8 +141,6 @@ See [CI Usage](#ci-usage) for the checkout settings CI needs and a complete GitH
 brew install michalstutzmann/git-semver-release/git-semver-release
 ```
 
-The formula depends on Homebrew's Bash, so it also works on macOS, where `/bin/bash` is too old.
-
 ### GitHub Actions
 
 [`setup-git-semver-release`](https://github.com/michalstutzmann/setup-git-semver-release) installs the tool, adds it to `PATH`, and exposes the calculated version as an output:
@@ -167,7 +165,7 @@ curl -fsSL https://github.com/michalstutzmann/git-semver-release/releases/latest
 
 Make sure `~/.local/bin` is in your `PATH`. To pin a version, replace `latest/download` with `download/vX.Y.Z`.
 
-The script needs Bash 4+ and Git 2.13+. macOS ships Bash 3.2 as `/bin/bash`; install a newer Bash (for example `brew install bash`) and make sure it comes first in your `PATH`. Under an older Bash the script stops with exit code `1`.
+The script needs Bash 3.2+ and Git 2.13+. The Bash that ships with macOS is new enough. Under an older Bash the script stops with exit code `1`.
 
 ### Docker
 
@@ -495,7 +493,7 @@ docker build --push --tag "myregistry/myimage:$(git-semver-release version)" .
 | Code | Description |
 |-|-|
 | 0 | Success |
-| 1 | Bash is older than 4 |
+| 1 | Bash is older than 3.2 |
 | 2 | Git is not installed |
 | 3 | Invalid command line: unknown command or option, missing `--channel` value, or extra argument |
 | 4 | Not a Git repository |

@@ -12,12 +12,17 @@ This guide is for anyone changing this repository, human or AI agent (`AGENTS.md
 
 ## Required Local Tools
 
-- Bash 4+
+- Bash 3.2+
 - Git 2.13+ (`git describe --exclude` is used)
 - Bats 1.5.0+ for tests
 - ShellCheck for linting
 
-On macOS, `/bin/bash` is Bash 3.2. Install a newer Bash (e.g. `brew install bash`) and put it first in your `PATH`, because the script and the tests run through `#!/usr/bin/env bash`. The test "Fail with explicit error on Bash older than 4" runs the script with `/bin/bash` on purpose; it is skipped where `/bin/bash` is already Bash 4+, such as in CI.
+The script must keep working on Bash 3.2, which is still `/bin/bash` on macOS, and on current Bash 5. The script and the tests run through `#!/usr/bin/env bash`, so the first `bash` in your `PATH` is the one being tested. On macOS, run the suite against the system Bash like this (CI does the same):
+
+```bash
+mkdir -p /tmp/system-bash && ln -sf /bin/bash /tmp/system-bash/bash
+PATH="/tmp/system-bash:$PATH" bats test/test.bats
+```
 
 ## Common Commands
 
@@ -42,7 +47,7 @@ Prefer `bash -n git-semver-release` plus the focused Bats test while iterating, 
 
 ## Architecture Map
 
-- `main()` runs in this order: global `--help`/`--version`, the Bash 4+ and Git checks, command-line parsing and validation, repository checks, reading `.git-semver-release.properties`, then dispatch. Help, version, and usage errors therefore work outside a Git repository.
+- `main()` runs in this order: global `--help`/`--version`, the Bash 3.2+ and Git checks, command-line parsing and validation, repository checks, reading `.git-semver-release.properties`, then dispatch. Help, version, and usage errors therefore work outside a Git repository.
 - `version()` computes the displayed or releasable SemVer from `git describe`, dirty state, configured tag prefix, and pre-release formatting.
 - `release()` calls `version()` with an explicit bump type, creates an annotated Git tag, and optionally pushes branch and tag.
 - `conventional()` determines `major`/`minor`/`patch` from commit messages, then delegates to `release()`.
@@ -115,7 +120,7 @@ Both `publish` and `Dockerfile` substitute that line using a regex anchored to t
 Codes are numbered in the order `main()` checks them, from "cannot run at all" to "nothing to release", so reading `main()` top to bottom shows them in ascending order. Keep it that way when adding a code, renumbering if needed, and update the tests, `README.md`, and the Homebrew formula's `test do` block with it.
 
 - `0` success
-- `1` Bash older than 4
+- `1` Bash older than 3.2
 - `2` Git not installed
 - `3` usage error: unknown command or option, missing `--channel` value, or extra argument
 - `4` not a Git repository
@@ -131,6 +136,7 @@ Helper functions use normal shell truthiness internally; do not expose their ret
 
 - Keep the implementation in one Bash file unless there is a strong reason to split it.
 - Prefer small, explicit Bash over clever one-liners.
+- Stay compatible with Bash 3.2: no associative arrays, `mapfile`, `${var,,}`, or `local -n`. Leave the replacement in `${var//pattern/$value}` unquoted, because Bash 3.2 would insert the quotes literally.
 - Quote variables used in Git commands and string substitutions.
 - Use `local`/`local -r` consistently inside functions.
 - When changing version behavior, add or update Bats coverage near the related existing tests.
@@ -143,7 +149,7 @@ Helper functions use normal shell truthiness internally; do not expose their ret
 Releases of this tool are cut with the tool itself and published by CI.
 
 1. From a clean, up-to-date `main`, run `./git-semver-release conventional --push` (or `patch`/`minor`/`major --push`). This pushes `main` and the new annotated tag. The tag message becomes the GitHub Release notes, so the default changelog annotation is usually what you want.
-2. The Publish workflow (`.github/workflows/publish.yml`, running `./publish`) runs on every branch and tag push. It runs the Bats suite first, then:
+2. The Publish workflow (`.github/workflows/publish.yml`, running `./publish`) runs on every branch and tag push. It runs the Bats suite on macOS with the system Bash 3.2, then on Linux, then:
    - For a branch push of an untagged commit, it publishes the image `ghcr.io/michalstutzmann/git-semver-release:X.Y.Z-CHANNEL.N.sha`.
    - For a branch push of a tagged commit, it publishes nothing and leaves that to the tag build.
    - For a tag push (detached `HEAD`), it publishes `:X.Y.Z` and `:latest`. It then creates the GitHub Release `vX.Y.Z`, with the version-baked script as its asset and the tag message as its notes.

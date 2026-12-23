@@ -2,6 +2,11 @@
 
 readonly VERSION='dev'
 
+# Bash 3.2 keeps quotes around the replacement in "${var//pattern/"$value"}" as
+# literal characters, so replacements are left unquoted. Bash 5.2+ would then
+# expand `&` in them to the matched text, so turn that off where it exists.
+shopt -u patsub_replacement 2>/dev/null || true
+
 readonly SHALLOW_CLONE_HINT='no release tag found in a shallow clone; fetch the full history and tags first (git fetch --unshallow --tags)'
 
 # Repository state helpers. These intentionally return shell status codes so
@@ -152,11 +157,11 @@ render_pre_release() {
   local out="$1"
   local -r channel="$2" branch="$3" commit_count="$4" commit_short_sha="$5" dirty_suffix="$6"
 
-  out="${out//\$channel/"$channel"}"
-  out="${out//\$branch/"$branch"}"
-  out="${out//\$commit_count/"$commit_count"}"
-  out="${out//\$commit_short_sha/"$commit_short_sha"}"
-  out="${out//\$dirty_indicator/"$dirty_suffix"}"
+  out="${out//\$channel/$channel}"
+  out="${out//\$branch/$branch}"
+  out="${out//\$commit_count/$commit_count}"
+  out="${out//\$commit_short_sha/$commit_short_sha}"
+  out="${out//\$dirty_indicator/$dirty_suffix}"
   out="${out//\$separator/.}"
   out="$(printf '%s' "$out" | tr -s '.')"
   out="${out%.}"
@@ -183,6 +188,7 @@ version() {
   # If no release exists, `--always` returns the short commit SHA instead.
   local -r describe_pattern="^${escaped_tag_prefix}([0-9]+)\.([0-9]+)\.([0-9]+)(-([0-9]+))?(-g([a-f0-9]{7,}))?$"
   local -r tag_pattern="^${escaped_tag_prefix}([0-9]+)\.([0-9]+)\.([0-9]+)$"
+  local -r short_sha_pattern='^([a-f0-9]{7,})$'
 
   local major_version
   local minor_version
@@ -225,7 +231,7 @@ version() {
     fi
   # Case 2: there are commits, but no stable release tag yet. Start at 0.1.0
   # per the SemVer recommendation for initial development.
-  elif [[ $git_describe_output =~ ^([a-f0-9]{7,})$ ]]; then
+  elif [[ $git_describe_output =~ $short_sha_pattern ]]; then
     commit_short_sha="${BASH_REMATCH[1]}"
 
     # A shallow clone may simply not contain the release tags, and the 0.1.0
@@ -320,7 +326,7 @@ release() {
   # Tagging can fail (tag already exists, no Git identity for the annotation);
   # never report a version that was not actually tagged.
   if [[ -n $message ]]; then
-    git tag --annotate "$tag" --message "${message//\$version/"$version"}" || return 1
+    git tag --annotate "$tag" --message "${message//\$version/$version}" || return 1
   else
     # The default annotated tag message doubles as a compact changelog.
     local latest_release_tag
@@ -446,10 +452,9 @@ main() {
     fi
   done
 
-  # Bash 3.2 (still /bin/bash on macOS) lacks associative arrays and quotes
-  # string substitutions differently, which would print a wrong version.
-  if (( BASH_VERSINFO[0] < 4 )); then
-    printf 'error: Bash 4 or newer is required (found %s)\n' "$BASH_VERSION" 1>&2
+  # Bash 3.2 is still /bin/bash on macOS and is the oldest version tested.
+  if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 302 )); then
+    printf 'error: Bash 3.2 or newer is required (found %s)\n' "$BASH_VERSION" 1>&2
     return 1
   fi
 
@@ -524,7 +529,11 @@ main() {
     return 5
   fi
 
-  declare -A config
+  # Plain variables, because Bash 3.2 has no associative arrays.
+  local config_channel=''
+  local config_dirty_indicator=''
+  local config_pre_release_format=''
+  local config_tag_prefix='v'
   if [[ -f .git-semver-release.properties ]]; then
     # The config file is deliberately simple: one key=value pair per line.
     # Blank lines and lines starting with # are skipped, and the extra
@@ -534,17 +543,22 @@ main() {
       if [[ -z $key || $key == \#* ]]; then
         continue
       fi
-      config["$key"]="$value"
+      case "$key" in
+        channel) config_channel="$value" ;;
+        dirty_indicator) config_dirty_indicator="$value" ;;
+        pre_release_format) config_pre_release_format="$value" ;;
+        tag_prefix) config_tag_prefix="$value" ;;
+      esac
     done < .git-semver-release.properties
   fi
 
-  local channel="${config["channel"]:-$(get_git_branch)}"
+  local channel="${config_channel:-$(get_git_branch)}"
   if (( has_channel_option )); then
     channel="$channel_option"
   fi
-  local -r dirty_indicator="${config["dirty_indicator"]:-dirty}"
-  local -r pre_release_format="${config["pre_release_format"]:-\$channel\$separator\$commit_count\$separator\$commit_short_sha\$separator\$dirty_indicator}"
-  local -r tag_prefix="${config["tag_prefix"]-v}"
+  local -r dirty_indicator="${config_dirty_indicator:-dirty}"
+  local -r pre_release_format="${config_pre_release_format:-\$channel\$separator\$commit_count\$separator\$commit_short_sha\$separator\$dirty_indicator}"
+  local -r tag_prefix="$config_tag_prefix"
 
   case "$mode" in
     version)

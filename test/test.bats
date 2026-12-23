@@ -1054,20 +1054,19 @@ teardown() {
   assert_stderr --partial 'error: unknown command: pacth'
 }
 
-@test "Fail with explicit error on Bash older than 4" {
-  # macOS ships Bash 3.2 as /bin/bash; other systems usually have Bash 4+
-  if [[ ! -x /bin/bash ]] || /bin/bash -c '(( BASH_VERSINFO[0] >= 4 ))'; then
-    skip '/bin/bash is not older than Bash 4'
-  fi
+@test "Insert special characters from config literally" {
   # Initialize Git repository
   initialize
   # Create initial commit
   commit 'Initial'
+  # `&` and backslashes are special in some Bash versions' substitutions
+  printf '%s\n' 'dirty_indicator=a&b\c' > .git-semver-release.properties
+  # Modify tracked file without staging
+  printf 'modified' > "$TEST_FILE"
 
-  run --separate-stderr /bin/bash ./git-semver-release version
-  assert_failure 1
-  assert_output ''
-  assert_stderr --partial 'error: Bash 4 or newer is required'
+  run --separate-stderr ./git-semver-release version
+  assert_success
+  assert_output --regexp '\.a&b\\c$'
 }
 
 @test "Push tag with --push flag for conventional release" {
