@@ -66,6 +66,7 @@ Prefer `bash -n git-semver-release` plus the focused Bats test while iterating, 
 - Explicit `major`, `minor`, and `patch` releases always create plain stable tags; `--channel` is accepted but has no effect there.
 - The default pre-release channel is the current branch name normalized for SemVer, not a fixed `alpha`.
 - `pre_release_format` supports `$channel`, `$branch`, `$commit_count`, `$commit_short_sha`, `$dirty_indicator`, and `$separator`.
+- `$commit_short_sha` gets a `g` prefix only when it is all digits and starts with `0` (`g0123456`), because SemVer forbids leading zeros in numeric identifiers. Every other SHA stays unprefixed.
 - `$branch` is retained for backwards compatibility even though `$channel` is the preferred template variable.
 - `render_pre_release()` collapses repeated dots and trims leading/trailing dots after template substitution.
 - `major`/`minor`/`patch` and `conventional` must fail on a dirty working tree.

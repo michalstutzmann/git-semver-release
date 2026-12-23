@@ -97,6 +97,62 @@ teardown() {
   assert_output --regexp '^0\.1\.0-main\.1\.[0-9a-f]{7}$'
 }
 
+@test "Prefix an all-digit short SHA starting with zero without previous release" {
+  # Initialize Git repository
+  initialize
+  # Create initial commit whose short SHA would be an invalid SemVer identifier
+  commit_with_sha 'fix: 1444' '0485762'
+
+  run --separate-stderr ./git-semver-release version
+  assert_success
+  assert_output '0.1.0-main.1.g0485762'
+}
+
+@test "Prefix an all-digit short SHA starting with zero after a release" {
+  # Initialize Git repository
+  initialize
+  # Create initial commit
+  commit_with_sha 'Initial' '6084008'
+  # Create initial release tag
+  tag "v1.0.0"
+  # Create another commit whose short SHA would be an invalid SemVer identifier
+  commit_with_sha 'fix: 977' '0441823'
+
+  run --separate-stderr ./git-semver-release version
+  assert_success
+  assert_output '1.0.1-main.1.g0441823'
+}
+
+@test "Do not prefix an all-digit short SHA starting with another digit" {
+  # Initialize Git repository
+  initialize
+  # Create initial commit
+  commit_with_sha 'Initial' '6084008'
+  # Create initial release tag
+  tag "v1.0.0"
+  # Create another commit
+  commit_with_sha 'fix: 49' '4461256'
+
+  run --separate-stderr ./git-semver-release version
+  assert_success
+  assert_output '1.0.1-main.1.4461256'
+}
+
+@test "Do not prefix a short SHA starting with zero that contains a letter" {
+  # Initialize Git repository
+  initialize
+  # Create initial commit
+  commit_with_sha 'Initial' '6084008'
+  # Create initial release tag
+  tag "v1.0.0"
+  # Create another commit
+  commit_with_sha 'fix: 30' '051966b'
+
+  run --separate-stderr ./git-semver-release version
+  assert_success
+  assert_output '1.0.1-main.1.051966b'
+}
+
 @test "Create initial conventional release" {
   # Initialize Git repository
   initialize
@@ -1375,6 +1431,18 @@ commit() {
   printf '%s' "$name" > "$TEST_FILE"
   git add .
   git commit -am "$name"
+}
+
+# Create an empty commit with a reproducible SHA: identity, dates, and content are
+# fixed, so the SHA depends only on the message and the parent commit.
+commit_with_sha() {
+  local name="$1"
+  local expected_short_sha="$2"
+
+  GIT_AUTHOR_NAME='Test' GIT_AUTHOR_EMAIL='test@example.com' GIT_AUTHOR_DATE='1700000000 +0000' \
+    GIT_COMMITTER_NAME='Test' GIT_COMMITTER_EMAIL='test@example.com' GIT_COMMITTER_DATE='1700000000 +0000' \
+    git -c commit.gpgsign=false commit --allow-empty -m "$name"
+  assert_equal "$(git rev-parse --short=7 HEAD)" "$expected_short_sha"
 }
 
 tag() {

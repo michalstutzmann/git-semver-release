@@ -254,6 +254,12 @@ version() {
     return 1
   fi
 
+  # SemVer forbids leading zeros in numeric identifiers, so a short SHA such as
+  # 0123456 would make the version invalid. Prefix it like git describe does.
+  if [[ $commit_short_sha =~ ^0[0-9]+$ ]]; then
+    commit_short_sha="g$commit_short_sha"
+  fi
+
   local version="$major_version.$minor_version.$patch_version"
 
   # major/minor/patch callers create stable tags, so they never include a
