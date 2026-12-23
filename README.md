@@ -1,8 +1,25 @@
 # Git SemVer Release
 
-Version your project from Git tags with a single Bash script. No language-specific release framework, no plugins, no runtime dependencies beyond [Git 2.13+](https://git-scm.com/) and [Bash 4+](https://www.gnu.org/software/bash/).
+**Version every build and tag every release, straight from Git. One Bash script.** No Node, no project manifest, no config file needed: just [Git 2.13+](https://git-scm.com/) and [Bash 4+](https://www.gnu.org/software/bash/).
 
-Use it as a local CLI, in CI, or as a [Docker image](#docker).
+```console
+$ git log --oneline v0.1.0..HEAD
+dfe3b26 feat: add search
+1e57039 fix: handle empty input
+
+$ git semver-release version         # a unique version for this build, also valid as a Docker tag
+0.1.1-main.2.dfe3b26
+
+$ git semver-release conventional    # feat: means a minor release; creates tag v0.2.0
+0.2.0
+
+$ git semver-release version         # HEAD is now on the release
+0.2.0
+```
+
+Git runs any `git-*` program on your `PATH` as a subcommand, so `git semver-release` and `git-semver-release` are the same command.
+
+Use it as a local CLI, as a [GitHub Action](#github-actions), or as a [Docker image](#docker).
 
 It is useful when you want one small command that can:
 
@@ -60,6 +77,9 @@ Quick comparison:
 | Tool | Best for | Tradeoff |
 |-|-|-|
 | `git-semver-release` | Small Git-based versioning and tagging in polyglot repos, with a Docker image | You handle downstream release publishing yourself |
+| [`svu`](https://github.com/caarlos0/svu) | Calculating the next version from Git history with a small Go binary | It prints the version; creating the tag is left to you |
+| [`mdomke/git-semver`](https://github.com/mdomke/git-semver) | Calculating a version for every commit with a small Go binary | Bumps are chosen by hand and tagging is left to you; the SHA goes after a `+`, which Docker tags do not allow, unless you turn it off |
+| [GitVersion](https://github.com/GitTools/GitVersion) | Deriving versions from branching strategies such as GitFlow | More concepts and configuration to learn |
 | `semantic-release` | Full automated releases to package registries and hosting platforms | Requires a larger Node-based release setup |
 | `release-please` | PR-driven release automation and release notes on GitHub | More opinionated around GitHub workflows and release PRs |
 | `bump2version` / `bump-my-version` | Updating version strings inside project files | File edits become part of the release workflow |
@@ -123,6 +143,21 @@ brew install michalstutzmann/git-semver-release/git-semver-release
 
 The formula depends on Homebrew's Bash, so it also works on macOS, where `/bin/bash` is too old.
 
+### GitHub Actions
+
+[`setup-git-semver-release`](https://github.com/michalstutzmann/setup-git-semver-release) installs the tool, adds it to `PATH`, and exposes the calculated version as an output:
+
+```yaml
+- uses: actions/checkout@v6
+  with:
+    fetch-depth: 0 # full history and tags
+- id: semver
+  uses: michalstutzmann/setup-git-semver-release@v3.0.0
+- run: echo "Version is ${{ steps.semver.outputs.version }}"
+```
+
+To cut releases, see the [release job](#github-actions-release-job).
+
 ### Manual
 
 ```shell
@@ -174,6 +209,17 @@ The image has no SSH client, so `--push` only works there with HTTPS remotes who
 
 ```shell
 git push origin HEAD --follow-tags
+```
+
+### Shorter command
+
+To type less, add a Git alias under any name you like:
+
+```shell
+git config --global alias.sr semver-release
+
+git sr          # print the version
+git sr patch    # release a patch
 ```
 
 ## Command Reference
@@ -347,7 +393,7 @@ Variables available in `pre_release_format`:
 | `$channel` | `--channel`, else the `channel` property, else the current branch name, with characters other than letters, digits, and `-` replaced by `-` |
 | `$separator` | `.` |
 | `$commit_count` | Number of commits since the last release tag (all commits if there is none); empty for a dirty checkout sitting on the release tag |
-| `$commit_short_sha` | Abbreviated SHA of `HEAD`; empty for a dirty checkout sitting on the release tag |
+| `$commit_short_sha` | Abbreviated SHA of `HEAD`; empty for a dirty checkout sitting on the release tag. An all-digit SHA starting with `0` gets a `g` prefix (`g0123456`), because SemVer forbids leading zeros in numeric identifiers. |
 | `$dirty_indicator` | Value of `dirty_indicator` when the tree is dirty, otherwise empty |
 | `$branch` | Current branch name, normalized like `$channel`. Unlike `$channel`, it ignores `--channel` and the `channel` property. Kept for backwards compatibility. |
 
@@ -405,12 +451,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # full history and tags
-      - name: Install git-semver-release
-        run: |
-          curl -fsSL https://github.com/michalstutzmann/git-semver-release/releases/latest/download/git-semver-release \
-            --create-dirs --output "$HOME/.local/bin/git-semver-release"
-          chmod +x "$HOME/.local/bin/git-semver-release"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: michalstutzmann/setup-git-semver-release@v3.0.0 # adds the tool to PATH
       - name: Release
         run: |
           git config user.name 'github-actions[bot]'
