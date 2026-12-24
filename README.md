@@ -150,7 +150,7 @@ brew install michalstutzmann/git-semver-release/git-semver-release
   with:
     fetch-depth: 0 # full history and tags
 - id: semver
-  uses: michalstutzmann/setup-git-semver-release@v3.0.0
+  uses: michalstutzmann/setup-git-semver-release@v3.1.0
 - run: echo "Version is ${{ steps.semver.outputs.version }}"
 ```
 
@@ -449,14 +449,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # full history and tags
-      - uses: michalstutzmann/setup-git-semver-release@v3.0.0 # adds the tool to PATH
-      - name: Release
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Exit code 9 means no releasable commits since the last release
-          git-semver-release conventional --push || [ $? -eq 9 ]
+      - id: semver
+        uses: michalstutzmann/setup-git-semver-release@v3.1.0
+        with:
+          command: conventional
+          push: 'true'
+      - if: steps.semver.outputs.released == 'true'
+        run: echo "Released ${{ steps.semver.outputs.version }}"
 ```
+
+The action creates the tag as `github-actions[bot]` unless you configure an identity, and succeeds with `released` set to `false` when there is nothing to release.
 
 Tags pushed with the default `GITHUB_TOKEN` do not trigger other workflows. If the tag push should start your publish workflow, give `actions/checkout` a personal access token or GitHub App token through its `token` input, or publish in the same job.
 

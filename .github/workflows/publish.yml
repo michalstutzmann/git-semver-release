@@ -10,24 +10,7 @@ permissions:
   contents: write
   packages: write
 jobs:
-  test-macos:
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Install Bats
-        run: brew install bats-core
-      - name: Test with the system Bash
-        run: |
-          mkdir -p "$RUNNER_TEMP/system-bash"
-          ln -s /bin/bash "$RUNNER_TEMP/system-bash/bash"
-          export PATH="$RUNNER_TEMP/system-bash:$PATH"
-          bash --version
-          bats test/test.bats
   publish:
-    needs: test-macos
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

@@ -148,8 +148,8 @@ Helper functions use normal shell truthiness internally; do not expose their ret
 
 Releases of this tool are cut with the tool itself and published by CI.
 
-1. From a clean, up-to-date `main`, run `./git-semver-release conventional --push` (or `patch`/`minor`/`major --push`). This pushes `main` and the new annotated tag. The tag message becomes the GitHub Release notes, so the default changelog annotation is usually what you want.
-2. The Publish workflow (`.github/workflows/publish.yml`, running `./publish`) runs on every branch and tag push. It runs the Bats suite on macOS with the system Bash 3.2, then on Linux, then:
+1. Check that the "Test on macOS" workflow (`.github/workflows/test-macos.yml`, the Bats suite on Bash 3.2) passed on `main`. It does not block publishing, because macOS runners can be unavailable; if it is stuck, run the suite on a Mac instead. Then, from a clean, up-to-date `main`, run `./git-semver-release conventional --push` (or `patch`/`minor`/`major --push`). This pushes `main` and the new annotated tag. The tag message becomes the GitHub Release notes, so the default changelog annotation is usually what you want.
+2. The Publish workflow (`.github/workflows/publish.yml`, running `./publish`) runs on every branch and tag push. It runs the Bats suite first, then:
    - For a branch push of an untagged commit, it publishes the image `ghcr.io/michalstutzmann/git-semver-release:X.Y.Z-CHANNEL.N.sha`.
    - For a branch push of a tagged commit, it publishes nothing and leaves that to the tag build.
    - For a tag push (detached `HEAD`), it publishes `:X.Y.Z` and `:latest`. It then creates the GitHub Release `vX.Y.Z`, with the version-baked script as its asset and the tag message as its notes.

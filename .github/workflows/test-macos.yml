@@ -1,0 +1,25 @@
+---
+name: Test on macOS
+# Separate from Publish, so a shortage of macOS runners cannot block a release
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Install Bats
+        run: brew install bats-core
+      - name: Test with the system Bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/system-bash"
+          ln -s /bin/bash "$RUNNER_TEMP/system-bash/bash"
+          export PATH="$RUNNER_TEMP/system-bash:$PATH"
+          bash --version
+          bats test/test.bats
